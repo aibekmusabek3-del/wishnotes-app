@@ -1,5 +1,5 @@
 /* IndexedDB storage + image compression + store helpers */
-const DB_NAME = 'wishnotes_db_v1';
+const DB_NAME = 'wishnotes_db_v2';
 const DB_VER = 1;
 const STORE_STATE = 'state';
 const STATE_KEY = 'main';
@@ -73,161 +73,16 @@ function createPlaceholderSvg(label, bg = '#232328', accent = '#f5b82e') {
 }
 
 function getDefaultState() {
-  const now = Date.now();
   return {
-    version: 1,
+    version: 2,
     settings: {
       savedMoney: { '₸': 0, '¥': 0, '$': 0, '₽': 0 },
       hideBoughtInLists: false
     },
     types: [
-      { id: 't_wishlist', name: 'Хотелки', color: '#f5b82e', subtypes: ['Первичные покупки', 'Периферия', 'Накопить'] },
-      { id: 't_mecha', name: 'Gundam / Mecha', color: '#60a5fa', subtypes: ['Main', 'Модели', 'Подставки'] },
-      { id: 't_combo', name: 'Сочетания', color: '#a78bfa', subtypes: ['Фигурки + боксы', 'Полки'] },
-      { id: 't_tools', name: 'Инструменты', color: '#34d399', subtypes: ['Покраска', 'Сборка', 'Защита'] }
+      { id: 't_main', name: 'Общее', color: '#f5b82e', subtypes: [] }
     ],
-    lists: [
-      {
-        id: 'l_gundam',
-        title: 'Gundam / Mecha',
-        typeId: 't_mecha',
-        subtype: 'Main',
-        pinned: true,
-        updatedAt: now - 3600_000 * 12,
-        items: [
-          {
-            id: 'i_barbatos',
-            title: 'Barbatos',
-            series: 'Gundam: IBO',
-            isCombo: false,
-            price: 0,
-            currency: '¥',
-            status: 'bought',
-            priority: 'medium',
-            note: 'Пример — нажми на карточку, чтобы заменить скрин и вставить ссылку Pinduoduo',
-            photos: [],
-            links: [],
-            createdAt: now - 3600_000 * 48
-          },
-          {
-            id: 'i_ikaruga',
-            title: 'Ikaruga',
-            isCombo: false,
-            price: 0,
-            currency: '¥',
-            status: 'saved',
-            priority: 'high',
-            note: 'Пример — добавь скриншот и ссылку',
-            photos: [],
-            links: [],
-            createdAt: now - 3600_000 * 24
-          }
-        ]
-      },
-      {
-        id: 'l_primary',
-        title: 'Первичные покупки',
-        typeId: 't_wishlist',
-        subtype: 'Первичные покупки',
-        pinned: true,
-        updatedAt: now - 3600_000 * 36,
-        items: [
-          {
-            id: 'i_phone',
-            title: 'Смартфон',
-            isCombo: false,
-            price: 500000,
-            currency: '₸',
-            status: 'saving',
-            priority: 'high',
-            note: 'Ориентир 500к+-',
-            photos: [],
-            links: [],
-            createdAt: now - 3600_000 * 38
-          },
-          {
-            id: 'i_m2',
-            title: 'M.2 SSD + корпус 40Gbps',
-            isCombo: true,
-            price: 150000,
-            currency: '₸',
-            status: 'saved',
-            priority: 'medium',
-            note: '150к+ · можно прикрепить сразу несколько скринов и ссылок',
-            photos: [],
-            links: [
-              { id: 'lnk_ex1', label: 'Корпус 40Gbps', url: '' },
-              { id: 'lnk_ex2', label: 'NVMe SSD', url: '' }
-            ],
-            createdAt: now - 3600_000 * 37
-          },
-          {
-            id: 'i_hp',
-            title: 'Наушники / периферия',
-            isCombo: false,
-            price: 80000,
-            currency: '₸',
-            status: 'saved',
-            priority: 'medium',
-            note: '80к+',
-            photos: [],
-            links: [],
-            createdAt: now - 3600_000 * 36
-          }
-        ]
-      },
-      {
-        id: 'l_combos',
-        title: 'Сочетание товаров',
-        typeId: 't_combo',
-        subtype: 'Фигурки + боксы',
-        pinned: false,
-        updatedAt: now - 3600_000 * 60,
-        items: [
-          {
-            id: 'i_combo_1',
-            title: 'Сет: фигурка + акриловый бокс',
-            series: 'Overlord',
-            isCombo: true,
-            price: 0,
-            currency: '¥',
-            status: 'saved',
-            priority: 'medium',
-            note: 'Режим «Сет»: загрузи 2–4 скрина коллажем и подпиши каждую ссылку ниже',
-            photos: [],
-            links: [
-              { id: 'lnk_c1', label: 'Фигурка 1', url: '' },
-              { id: 'lnk_c2', label: 'Фигурка 2', url: '' },
-              { id: 'lnk_c3', label: 'Акриловый бокс', url: '' }
-            ],
-            createdAt: now - 3600_000 * 60
-          }
-        ]
-      },
-      {
-        id: 'l_tools',
-        title: 'Инструменты для изделий',
-        typeId: 't_tools',
-        subtype: 'Покраска',
-        pinned: false,
-        updatedAt: now - 3600_000 * 72,
-        items: [
-          {
-            id: 'i_tools_1',
-            title: 'Маркеры для покраски моделей',
-            isCombo: true,
-            price: 0,
-            currency: '¥',
-            status: 'saved',
-            priority: 'low',
-            note: 'Поддерживает 2 скрина рядом (как в твоих заметках)',
-            photos: [],
-            links: [],
-            createdAt: now - 3600_000 * 72
-          }
-        ]
-      }
-    ]
+    lists: []
   };
 }
 
