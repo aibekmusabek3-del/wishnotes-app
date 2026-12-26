@@ -101,15 +101,17 @@ function renderTypeChips() {
       <span class="dot" style="background:${esc(t.color)}"></span>${esc(t.name)}
     </button>`;
   }
+  html += `<button class="chip chip-edit-pill" data-open-cats="1">Изм.</button>`;
   chips.innerHTML = html;
 
-  chips.querySelectorAll('.chip').forEach((btn) => {
+  chips.querySelectorAll('.chip[data-type]').forEach((btn) => {
     btn.addEventListener('click', () => {
       activeTypeId = btn.dataset.type;
       activeSubtype = 'all';
       renderHome();
     });
   });
+  chips.querySelector('[data-open-cats]')?.addEventListener('click', openTypesManager);
 
   // Subtypes row
   const subWrap = $('#subtype-chips-wrap');
@@ -128,13 +130,15 @@ function renderTypeChips() {
   for (const s of t.subtypes) {
     sh += `<button class="chip chip-sub ${activeSubtype === s ? 'active' : ''}" data-sub="${esc(s)}">${esc(s)}</button>`;
   }
+  sh += `<button class="chip chip-sub chip-edit-pill" data-open-cats="1">Изм.</button>`;
   subEl.innerHTML = sh;
-  subEl.querySelectorAll('.chip').forEach((btn) => {
+  subEl.querySelectorAll('.chip[data-sub]').forEach((btn) => {
     btn.addEventListener('click', () => {
       activeSubtype = btn.dataset.sub;
       renderHome();
     });
   });
+  subEl.querySelector('[data-open-cats]')?.addEventListener('click', openTypesManager);
 }
 
 function listMatchesFilter(list) {
@@ -201,7 +205,7 @@ function renderHome() {
     container.innerHTML = `<div class="empty-state">
       <div class="empty-emoji">🗂️</div>
       <h3>Пока пусто</h3>
-      <p>Нажми жёлтую кнопку «+», чтобы создать подборку товаров (например, для Pinduoduo).</p>
+      <p>Нажми кнопку «+» справа внизу, чтобы создать свой первый список покупок или заметок.</p>
     </div>`;
     return;
   }
@@ -618,9 +622,13 @@ function openListSettingsModal(list) {
   const typeOpts = state.types.map((t) => `<option value="${esc(t.id)}" ${t.id === list.typeId ? 'selected' : ''}>${esc(t.name)}</option>`).join('');
   openModal(`
     <h2 class="sheet-title">Настройки списка</h2>
+    <div class="field">
+      <label>Название списка</label>
+      <input id="ls-title" type="text" value="${esc(list.title || '')}" placeholder="Название…" />
+    </div>
     <div class="field-row">
       <div class="field">
-        <label>Тип</label>
+        <label>Категория</label>
         <select id="ls-type">${typeOpts}</select>
       </div>
       <div class="field">
@@ -646,6 +654,8 @@ function openListSettingsModal(list) {
   fillSubs(list.subtype);
   $('#ls-type').addEventListener('change', () => fillSubs(''));
   $('#ls-save').addEventListener('click', async () => {
+    const newTitle = $('#ls-title').value.trim();
+    if (newTitle) list.title = newTitle;
     list.typeId = $('#ls-type').value;
     list.subtype = $('#ls-sub').value;
     list.updatedAt = Date.now();
@@ -653,6 +663,7 @@ function openListSettingsModal(list) {
     closeModal();
     renderListDetail();
     renderHome();
+    showToast('Список обновлён');
   });
   $('#ls-sort-price').addEventListener('click', async () => {
     list.items.sort((a, b) => (Number(b.price) || 0) - (Number(a.price) || 0));
@@ -912,32 +923,80 @@ function openItemEditor(list, existing = null, preset = {}) {
 function openTypesManager() {
   const render = () => {
     openModal(`
-      <h2 class="sheet-title">Типы и подтипы</h2>
+      <h2 class="sheet-title">Категории и подтипы</h2>
+      <p style="font-size:12.5px;color:var(--text-2);margin:-8px 0 12px">Меняй названия категорий и подтипов прямо в строках — сохраняется автоматически. Нажми на цветную точку, чтобы сменить цвет.</p>
       <div id="tm-list">
-        ${state.types.map((t) => `
-          <div class="type-row">
+        ${state.types.map((t, idx) => `
+          <div class="type-row" data-tm-card="${esc(t.id)}">
             <div class="type-row-head">
-              <div class="type-name-wrap">
-                <span class="type-color-dot" style="background:${esc(t.color)}"></span>
-                <span>${esc(t.name)}</span>
+              <div class="type-name-wrap" style="flex:1;min-width:0">
+                <button type="button" class="type-color-btn" data-color-type="${esc(t.id)}" title="Сменить цвет" style="background:${esc(t.color)}"></button>
+                <input type="text" class="tm-name-inp" data-tid="${esc(t.id)}" value="${esc(t.name)}" aria-label="Название категории" />
               </div>
-              <button class="search-clear" data-del-type="${esc(t.id)}" title="Удалить тип">×</button>
+              <div class="tm-ctrl-btns">
+                <button type="button" class="tm-mini-btn" data-move-type="${idx}" data-dir="-1" ${idx === 0 ? 'disabled' : ''} title="Выше">↑</button>
+                <button type="button" class="tm-mini-btn" data-move-type="${idx}" data-dir="1" ${idx === state.types.length - 1 ? 'disabled' : ''} title="Ниже">↓</button>
+                <button type="button" class="search-clear" data-del-type="${esc(t.id)}" title="Удалить категорию">×</button>
+              </div>
             </div>
             <div class="sub-tags">
-              ${(t.subtypes || []).map((s) => `<span class="sub-tag-pill">${esc(s)} <button data-del-sub="${esc(t.id)}|||${esc(s)}">×</button></span>`).join('')}
-              <button class="sub-tag-pill" style="color:var(--accent);cursor:pointer" data-add-sub="${esc(t.id)}">+ Подтип</button>
+              ${(t.subtypes || []).map((s, si) => `<span class="sub-tag-pill"><input type="text" class="tm-sub-edit" data-sub-tid="${esc(t.id)}" data-sub-idx="${si}" value="${esc(s)}" aria-label="Название подтипа" /><button type="button" data-del-sub="${esc(t.id)}|||${esc(s)}">×</button></span>`).join('')}
+            </div>
+            <div class="tm-add-sub-row">
+              <input type="text" class="tm-sub-inp" data-sub-inp="${esc(t.id)}" placeholder="Новый подтип…" />
+              <button type="button" class="tm-mini-btn tm-sub-btn" data-add-sub="${esc(t.id)}">+ Подтип</button>
             </div>
           </div>
         `).join('')}
       </div>
       <div class="field" style="margin-top:12px">
-        <label>Добавить новый тип</label>
+        <label>Добавить новую категорию</label>
         <div class="field-row">
           <input id="tm-new-name" type="text" placeholder="Например: Одежда, Игры, Дом…" />
           <button class="btn btn-primary" id="tm-add-type" style="flex:0 0 110px;height:44px">Добавить</button>
         </div>
       </div>
     `);
+
+    $('#modal-content').querySelectorAll('.tm-name-inp').forEach((inp) => inp.addEventListener('change', async () => {
+      const val = inp.value.trim();
+      if (!val) { inp.value = getType(inp.dataset.tid).name; return; }
+      getType(inp.dataset.tid).name = val;
+      await persist(); renderHome(); showToast('Категория переименована');
+    }));
+
+    $('#modal-content').querySelectorAll('[data-color-type]').forEach((btn) => btn.addEventListener('click', async () => {
+      const t = getType(btn.dataset.colorType);
+      const curIdx = TYPE_COLORS.indexOf(t.color);
+      t.color = TYPE_COLORS[(curIdx + 1) % TYPE_COLORS.length];
+      btn.style.background = t.color;
+      await persist(); renderHome();
+    }));
+
+    $('#modal-content').querySelectorAll('[data-move-type]').forEach((btn) => btn.addEventListener('click', async () => {
+      const i = Number(btn.dataset.moveType);
+      const j = i + Number(btn.dataset.dir);
+      if (j < 0 || j >= state.types.length) return;
+      [state.types[i], state.types[j]] = [state.types[j], state.types[i]];
+      await persist(); renderHome(); render();
+    }));
+
+    $('#modal-content').querySelectorAll('.tm-sub-edit').forEach((inp) => inp.addEventListener('change', async () => {
+      const t = getType(inp.dataset.subTid);
+      const si = Number(inp.dataset.subIdx);
+      const oldSub = t.subtypes[si];
+      const newSub = inp.value.trim();
+      if (!newSub) { inp.value = oldSub; return; }
+      t.subtypes[si] = newSub;
+      for (const l of state.lists) if (l.typeId === t.id && l.subtype === oldSub) l.subtype = newSub;
+      if (activeTypeId === t.id && activeSubtype === oldSub) activeSubtype = newSub;
+      await persist(); renderHome(); showToast('Подтип переименован');
+    }));
+
+    if (activeTypeId !== 'all') {
+      const activeCard = $('#modal-content').querySelector(`[data-tm-card="${activeTypeId}"]`);
+      if (activeCard) setTimeout(() => activeCard.scrollIntoView({ behavior: 'smooth', block: 'center' }), 80);
+    }
 
     $('#tm-add-type').addEventListener('click', async () => {
       const name = $('#tm-new-name').value.trim();
@@ -947,17 +1006,21 @@ function openTypesManager() {
       await persist();
       renderHome();
       render();
+      showToast('Категория добавлена');
     });
 
     $('#modal-content').querySelectorAll('[data-add-sub]').forEach((btn) => {
       btn.addEventListener('click', async () => {
-        const sub = prompt('Название подтипа:')?.trim();
+        const tid = btn.dataset.addSub;
+        const inp = $('#modal-content').querySelector(`[data-sub-inp="${tid}"]`);
+        const sub = (inp?.value || '').trim();
         if (!sub) return;
-        const t = getType(btn.dataset.addSub);
+        const t = getType(tid);
         if (!t.subtypes.includes(sub)) t.subtypes.push(sub);
         await persist();
         renderHome();
         render();
+        showToast('Подтип добавлен');
       });
     });
 
@@ -975,11 +1038,11 @@ function openTypesManager() {
     $('#modal-content').querySelectorAll('[data-del-type]').forEach((btn) => {
       btn.addEventListener('click', async () => {
         if (state.types.length <= 1) {
-          showToast('Нужен хотя бы один тип');
+          showToast('Нужна хотя бы одна категория');
           return;
         }
         const tid = btn.dataset.delType;
-        if (!confirm('Удалить этот тип? Списки перейдут в первый оставшийся тип.')) return;
+        if (!confirm('Удалить эту категорию? Списки перейдут в первую оставшуюся.')) return;
         state.types = state.types.filter((x) => x.id !== tid);
         for (const l of state.lists) {
           if (l.typeId === tid) { l.typeId = state.types[0].id; l.subtype = ''; }
@@ -1236,7 +1299,7 @@ async function init() {
   handleIncomingShare();
 
   if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('./sw.js').catch(() => {});
+    navigator.serviceWorker.register('./sw.js').then((reg) => { reg.update().catch(() => {}); }).catch(() => {});
   }
 }
 
